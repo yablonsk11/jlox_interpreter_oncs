@@ -1,6 +1,6 @@
 namespace CraftingInterpreters.Lox;
 
-public abstract record Expr
+public closed record Expr
 {
     public sealed record Binary(Expr Left, Token Op, Expr Right) : Expr;
     public sealed record Grouping(Expr Expression) : Expr;

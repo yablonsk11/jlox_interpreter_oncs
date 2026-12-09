@@ -72,7 +72,7 @@ public class Lox
         Expr.Literal { Value: double d } => d.ToString(CultureInfo.InvariantCulture),
         Expr.Literal l               => l.Value.ToString()!,
         Expr.Unary u                 => $"({u.Op.Lexeme} {Print(u.Right)})",
-        _ => throw new ArgumentException($"Unknown expr: {expr.GetType()}")
+        // _ => throw new ArgumentException($"Unknown expr: {expr.GetType()}")
     };
 
     internal static void Error(int line, string message) => Report(line, "", message);
@@ -83,7 +83,6 @@ public class Lox
         else
             Report(token.Line, $" at '{token.Lexeme}'", message);
     }
-
     private static void Report(int line, string where, string message)
     {
         Console.Error.WriteLine($"[line {line}] Error{where}: {message}");
