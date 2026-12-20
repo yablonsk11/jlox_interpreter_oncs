@@ -1,0 +1,123 @@
+using System.Globalization;
+
+namespace CraftingInterpreters.Lox;
+
+public class Interpreter
+{
+    public void Interpret(Expr expr)
+    {
+        try
+        {
+            object? value = Evaluate(expr);
+            System.Console.WriteLine(Stringify(value));
+        } catch(RuntimeError Error)
+        {
+            Lox.RuntimeError(Error);
+        }
+    }
+    private static string Stringify(object? obj) => obj switch
+{
+    null     => "nil",
+    bool b   => b ? "true" : "false",
+    double d => d.ToString(CultureInfo.InvariantCulture) is var s && s.EndsWith(".0") ? s[..^2] : s,
+    _        => obj.ToString()!
+};
+
+    public object? Evaluate(Expr expr) => expr switch
+    {
+        Expr.Binary b     => EvaluateBinary(b),
+        Expr.Grouping g   => EvaluateGrouping(g),
+        Expr.Unary u      => EvaluateUnary(u),
+        Expr.Literal l    => l.Value,
+    };
+    private object? EvaluateGrouping(Expr.Grouping expr)
+    {
+        return Evaluate(expr.Expression);
+    }
+    private object? EvaluateUnary(Expr.Unary expr)
+    {
+        object? right = Evaluate(expr.Right);
+        
+        switch (expr.Op.Type)
+        {
+            case TokenType.Minus:
+                NumberTypeCheck(right,expr.Op);
+                return -(double)right!;
+            case TokenType.Bang:
+                return !isTruthy(right);
+
+            default:
+            throw new RuntimeError(expr.Op,$"Unknown operand: {expr.Op.Lexeme}");
+        }
+    }
+
+    private object? EvaluateBinary(Expr.Binary expr)
+    {
+        object? left = Evaluate(expr.Left);
+        object? right = Evaluate(expr.Right);
+
+        switch (expr.Op.Type)
+        {
+            //Arithmetic
+            case TokenType.Minus:
+                NumbersTypesCheck(left, expr.Op, right);
+                return (double)left! - (double)right!;
+            case TokenType.Slash:
+                NumbersTypesCheck(left, expr.Op, right);
+                return (double)left! / (double)right!;
+            case TokenType.Star:
+                NumbersTypesCheck(left, expr.Op, right);
+                return (double)left! * (double)right!;
+            case TokenType.Plus:
+                if (left is double && right is double) return (double)left + (double)right;
+                else if (left is string && right is string) return (string)left + (string)right;
+                else throw new RuntimeError(expr.Op, $"cant perform {expr.Op.Lexeme}, with {left?.GetType().Name ?? null}, and {right?.GetType().Name ?? null}");
+            
+            //boolean
+            case TokenType.EqualEqual:
+                return IsEqual(left, right);
+            case TokenType.BangEqual:
+                return !IsEqual(left, right);
+            case TokenType.Less:
+                NumbersTypesCheck(left, expr.Op, right);
+                return (double)left! < (double)right!;
+            case TokenType.LessEqual:
+                NumbersTypesCheck(left, expr.Op, right);
+                return (double)left! <= (double)right!;
+            case TokenType.Greater:
+                NumbersTypesCheck(left, expr.Op, right);
+                return (double)left! > (double)right!;
+            case TokenType.GreaterEqual:
+                NumbersTypesCheck(left, expr.Op, right);
+                return (double)left! >= (double)right!;
+            default:
+            throw new RuntimeError(expr.Op, $"Unknown operator: {expr.Op.Lexeme}");
+
+        }
+    }
+
+    private static void NumbersTypesCheck(object? left, Token op, object? right)
+    {
+        if (left is double && right is double) return;
+        throw new RuntimeError(op, $"cant perform {op.Lexeme}, with {left?.GetType().Name ?? "nil"}, and {right?.GetType().Name ?? "nil"}");
+    }
+    private static void NumberTypeCheck(object? right, Token op)
+    {
+        if (right is double) return;
+        throw new RuntimeError(op, $"cant apply {op.Lexeme} to {right}");
+    }
+    private static bool isTruthy(object? a)
+    {
+        if(a is null) return false;
+        if (a is bool) return (bool)a;
+        return true;
+    }
+    private static bool IsEqual(object? a, object? b)
+    {
+        if (a is null && b is null) return true;
+        if (a is null) return false;
+
+        return a.Equals(b);
+    }
+
+}

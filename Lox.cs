@@ -5,6 +5,7 @@ namespace CraftingInterpreters.Lox;
 public class Lox
 {
     private static bool hadError = false;
+    private static bool hadRuntimeError = false;
 
     public static void Main(string[] args)
     {
@@ -27,6 +28,7 @@ public class Lox
     {
         Run(File.ReadAllText(path));
         if (hadError) Environment.Exit(65);
+        if (hadRuntimeError) Environment.Exit(70);
     }
 
     private static void RunPrompt()
@@ -39,6 +41,7 @@ public class Lox
 
             Run(line);
             hadError = false;
+            hadRuntimeError = false;
         }
     }
 
@@ -62,6 +65,9 @@ public class Lox
         if (hadError || expression is null) return;
 
         Console.WriteLine(Print(expression));
+        var interpteter = new Interpreter();
+        Console.WriteLine("\n===Evaluated===");
+        interpteter.Interpret(expression);
     }
 
     private static string Print(Expr expr) => expr switch
@@ -87,5 +93,11 @@ public class Lox
     {
         Console.Error.WriteLine($"[line {line}] Error{where}: {message}");
         hadError = true;
+    }
+
+    public static void RuntimeError(RuntimeError error)
+    {
+        Console.Error.WriteLine($"{error.Message} at {error.token.Line}");
+        hadRuntimeError = true;
     }
 }
