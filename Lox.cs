@@ -1,11 +1,15 @@
 using System.Globalization;
-
+using System.Linq.Expressions;
+using System;
+using System.Collections.Generic;
 namespace CraftingInterpreters.Lox;
 
 public class Lox
 {
     private static bool hadError = false;
     private static bool hadRuntimeError = false;
+
+    private static readonly Interpreter interpreter = new();
 
     public static void Main(string[] args)
     {
@@ -50,36 +54,36 @@ public class Lox
         var scanner = new Scanner(source);
         List<Token> tokens = scanner.ScanTokens();
 
-        Console.WriteLine("=== Токены ===");
-        foreach (Token token in tokens)
-        {
-            Console.WriteLine(token);
-        }
+        // Console.WriteLine("=== Токены ===");
+        // foreach (Token token in tokens)
+        // {
+        //     Console.WriteLine(token);
+        // }
 
         if (hadError) return;
 
-        Console.WriteLine("\n=== AST ===");
+        // Console.WriteLine("\n=== AST ===");
         var parser = new Parser(tokens);
-        Expr? expression = parser.Parse();
+        List<Stmt> statements = parser.Parse();
 
-        if (hadError || expression is null) return;
+        if (hadError || statements is null) return;
 
-        Console.WriteLine(Print(expression));
-        var interpteter = new Interpreter();
-        Console.WriteLine("\n===Evaluated===");
-        interpteter.Interpret(expression);
+        // Console.WriteLine(Print(statements));
+        // var interpteter = new Interpreter();
+        Console.WriteLine("\n===Runtime===");
+        interpreter.Interpret(statements);
     }
 
-    private static string Print(Expr expr) => expr switch
-    {
-        Expr.Binary b                => $"({b.Op.Lexeme} {Print(b.Left)} {Print(b.Right)})",
-        Expr.Grouping g              => $"(group {Print(g.Expression)})",
-        Expr.Literal { Value: null } => "nil",
-        Expr.Literal { Value: double d } => d.ToString(CultureInfo.InvariantCulture),
-        Expr.Literal l               => l.Value.ToString()!,
-        Expr.Unary u                 => $"({u.Op.Lexeme} {Print(u.Right)})",
-        // _ => throw new ArgumentException($"Unknown expr: {expr.GetType()}")
-    };
+    // private static string Print(Expr expr) => expr switch
+    // {
+    //     Expr.Binary b                => $"({b.Op.Lexeme} {Print(b.Left)} {Print(b.Right)})",
+    //     Expr.Grouping g              => $"(group {Print(g.Expression)})",
+    //     Expr.Literal { Value: null } => "nil",
+    //     Expr.Literal { Value: double d } => d.ToString(CultureInfo.InvariantCulture),
+    //     Expr.Literal l               => l.Value.ToString()!,
+    //     Expr.Unary u                 => $"({u.Op.Lexeme} {Print(u.Right)})",
+    //     // _ => throw new ArgumentException($"Unknown expr: {expr.GetType()}")
+    // };
 
     internal static void Error(int line, string message) => Report(line, "", message);
     internal static void Error(Token token, string message)
@@ -97,7 +101,8 @@ public class Lox
 
     public static void RuntimeError(RuntimeError error)
     {
-        Console.Error.WriteLine($"{error.Message} at {error.token.Line}");
+        Report(error.token.Line, $" at '{error.token.Lexeme}'", error.Message);
+        hadError = false;
         hadRuntimeError = true;
     }
 }

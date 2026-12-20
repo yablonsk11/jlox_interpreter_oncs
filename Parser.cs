@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using static CraftingInterpreters.Lox.TokenType;
 
 namespace CraftingInterpreters.Lox;
@@ -15,20 +16,24 @@ public class Parser
     }
 
 
-    public Expr? Parse()
+    public List<Stmt> Parse()
     {
-        try
+        List<Stmt> Statements = new List<Stmt>();
+        while (!IsAtEnd())
         {
-            return Expression();
+            try
+            {
+                Statements.Add(Declaration());
+            } catch (ParseError)
+            {
+                Synchronize();
+            }
+            
         }
-        catch (ParseError)
-        {
-            return null;
-        }
+        return Statements;
     }
 
-
-    private Expr Expression() => Equality();
+    private Expr Expression() => Assignment();
 
     private Expr Equality()
     {
@@ -97,6 +102,9 @@ public class Parser
 
         if (Match(Number, TokenType.String))
             return new Expr.Literal(Previous().Literal);
+        
+        if (Match(Identifier))
+            return new Expr.Variable(Previous());
 
         if (Match(LeftParen))
         {
@@ -108,6 +116,61 @@ public class Parser
         throw Error(Peek(), "Expect expression.");
     }
 
+    private Stmt Declaration()
+    {
+        if (Match(Var)) return VarDecloration();
+        return Statement();
+    }
+    private Stmt Statement()
+    {
+        if(Match(Print)) return PrintStatement();
+        return ExpressionStatement();
+    }
+    private Stmt PrintStatement()
+    {
+        Expr value = Expression();
+        Consume(Semicolon, "Expect ; after value.");
+        return new Stmt.Print(value);
+    }
+
+    private Stmt ExpressionStatement()
+    {
+        Expr value = Expression();
+        Consume(Semicolon, "Expect ; after expression.");
+        return new Stmt.Expression(value);
+    }
+
+    private Expr Assignment()
+    {
+        Expr expr = Equality();
+
+        if(Match(Equal))
+        {
+            Token equals = Previous();
+            Expr value = Assignment();
+
+            if (expr is Expr.Variable variable)
+            {
+                Token name = variable.Name;
+                return new Expr.Assign(name,value);
+            }
+            Error(equals, "Invalid assignment target.");
+        }
+        return expr;
+    }
+
+    private Stmt VarDecloration()
+    {
+        Token name = Consume(Identifier, "Expect variable name.");
+        Expr? inititalizer = null;
+        if (Match(Equal))
+        {
+            inititalizer = Expression();
+        }
+
+        Consume(Semicolon, "Expect ; after var declaration.");
+        return new Stmt.Var(name, inititalizer);
+    }
 
     private bool Match(params TokenType[] types)
     {

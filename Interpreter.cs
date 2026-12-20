@@ -1,18 +1,45 @@
+using System.Data;
 using System.Globalization;
 
 namespace CraftingInterpreters.Lox;
 
 public class Interpreter
 {
-    public void Interpret(Expr expr)
+    private LoxEnvironment environment = new LoxEnvironment();
+    public void Interpret(List<Stmt> statements)
     {
         try
         {
-            object? value = Evaluate(expr);
-            System.Console.WriteLine(Stringify(value));
+            foreach (Stmt statement in statements)
+            {
+                Execute(statement);
+            }
         } catch(RuntimeError Error)
         {
             Lox.RuntimeError(Error);
+        }
+    }
+    private void Execute(Stmt statement)
+    {
+        switch (statement)
+        {
+            case Stmt.Expression e:
+                Evaluate(e.Expr);
+                break;
+            case Stmt.Print p:
+                {
+                object? value = Evaluate(p.Expr);
+                Console.WriteLine(Stringify(value));
+                break;
+                }
+            case Stmt.Var v:
+                {
+                object? value = null;
+                if (v.Initializer != null) value = Evaluate(v.Initializer);
+                environment.define(v.Name.Lexeme, value);
+                break;
+                }
+
         }
     }
     private static string Stringify(object? obj) => obj switch
@@ -29,6 +56,8 @@ public class Interpreter
         Expr.Grouping g   => EvaluateGrouping(g),
         Expr.Unary u      => EvaluateUnary(u),
         Expr.Literal l    => l.Value,
+        Expr.Variable v   => environment.get(v.Name),
+        Expr.Assign a     => VariableAssignment(a),
     };
     private object? EvaluateGrouping(Expr.Grouping expr)
     {
@@ -94,6 +123,12 @@ public class Interpreter
             throw new RuntimeError(expr.Op, $"Unknown operator: {expr.Op.Lexeme}");
 
         }
+    }
+    public object? VariableAssignment(Expr.Assign expr)
+    {
+        object? value = Evaluate(expr.Value);
+        environment.assign(expr.Name, value!);
+        return value;
     }
 
     private static void NumbersTypesCheck(object? left, Token op, object? right)
