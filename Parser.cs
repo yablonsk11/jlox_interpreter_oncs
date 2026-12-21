@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq.Expressions;
 using static CraftingInterpreters.Lox.TokenType;
 
 namespace CraftingInterpreters.Lox;
@@ -124,6 +125,7 @@ public class Parser
     private Stmt Statement()
     {
         if(Match(Print)) return PrintStatement();
+        if(Match(LeftBrace)) return new Stmt.Block(Block());
         return ExpressionStatement();
     }
     private Stmt PrintStatement()
@@ -170,6 +172,19 @@ public class Parser
 
         Consume(Semicolon, "Expect ; after var declaration.");
         return new Stmt.Var(name, inititalizer);
+    }
+
+    private List<Stmt> Block()
+    {
+        List<Stmt> stmts = [];
+
+        while (!Check(RightBrace))
+        {
+            stmts.Add(Declaration());
+        }
+        Consume(RightBrace, "Expect } after block.");
+        return stmts;
+        
     }
 
     private bool Match(params TokenType[] types)

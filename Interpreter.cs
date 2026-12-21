@@ -39,7 +39,28 @@ public class Interpreter
                 environment.define(v.Name.Lexeme, value);
                 break;
                 }
+            case Stmt.Block b:
+                ExecuteBlock(b.Statements,  new LoxEnvironment(environment));
+                break;
 
+
+        }
+    }
+
+    public void ExecuteBlock(List<Stmt> statements,
+                            LoxEnvironment environment)
+    {
+        LoxEnvironment previous = this.environment;
+        try
+        {
+            this.environment = environment;
+            foreach(Stmt statement in statements)
+            {
+                Execute(statement);
+            }
+        } finally
+        {
+            this.environment = previous;
         }
     }
     private static string Stringify(object? obj) => obj switch
