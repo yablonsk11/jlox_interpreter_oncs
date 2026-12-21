@@ -124,15 +124,35 @@ public class Parser
     }
     private Stmt Statement()
     {
+        if(Match(If)) return IfStatement();
         if(Match(Print)) return PrintStatement();
+        if(Match(While)) return WhileStatement();
         if(Match(LeftBrace)) return new Stmt.Block(Block());
         return ExpressionStatement();
+    }
+    private Stmt IfStatement()
+    {
+        Consume(LeftParen, "Expect ( after if.");
+        Expr Condition = Expression();
+        Consume(RightParen, "Expect ) after condition.");
+        Stmt ThenBranch = Statement();
+        Stmt? ElseBranch = null;
+        if (Match(Else)) ElseBranch = Statement();
+        return new Stmt.If(Condition,ThenBranch,ElseBranch);
     }
     private Stmt PrintStatement()
     {
         Expr value = Expression();
         Consume(Semicolon, "Expect ; after value.");
         return new Stmt.Print(value);
+    }
+    private Stmt WhileStatement()
+    {
+        Consume(LeftParen, "Expect ( after while.");
+        Expr condition = Expression();
+        Consume(RightParen, "Expect ) after condition.");
+        Stmt body = Statement();
+        return new Stmt.While(condition, body);
     }
 
     private Stmt ExpressionStatement()
@@ -144,7 +164,7 @@ public class Parser
 
     private Expr Assignment()
     {
-        Expr expr = Equality();
+        Expr expr = OrL();
 
         if(Match(Equal))
         {
@@ -157,6 +177,29 @@ public class Parser
                 return new Expr.Assign(name,value);
             }
             Error(equals, "Invalid assignment target.");
+        }
+        return expr;
+    }
+
+    private Expr OrL()
+    {
+        Expr expr = AndL();
+        if (Match(Or))
+        {
+            var op = Previous();
+            var right = AndL();
+            expr = new Expr.Logical(expr, op, right);
+        }
+        return expr;
+    }
+    private Expr AndL()
+    {
+        var expr = Equality();
+        if (Match(And))
+        {
+            var op = Previous();
+            var right = Equality();
+            expr = new Expr.Logical(expr, op, right);
         }
         return expr;
     }

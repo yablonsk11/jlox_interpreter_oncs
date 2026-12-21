@@ -42,8 +42,13 @@ public class Interpreter
             case Stmt.Block b:
                 ExecuteBlock(b.Statements,  new LoxEnvironment(environment));
                 break;
-
-
+            case Stmt.If i:
+                if(isTruthy(Evaluate(i.Condition))) Execute(i.Then);
+                else if (i.Else is not null) Execute(i.Else);
+                break;
+            case Stmt.While w:
+                while(isTruthy(Evaluate(w.Condition))) Execute(w.Body);
+                break;
         }
     }
 
@@ -76,6 +81,7 @@ public class Interpreter
         Expr.Binary b     => EvaluateBinary(b),
         Expr.Grouping g   => EvaluateGrouping(g),
         Expr.Unary u      => EvaluateUnary(u),
+        Expr.Logical lo   => EvaluateLogical(lo),
         Expr.Literal l    => l.Value,
         Expr.Variable v   => environment.get(v.Name),
         Expr.Assign a     => VariableAssignment(a),
@@ -144,6 +150,18 @@ public class Interpreter
             throw new RuntimeError(expr.Op, $"Unknown operator: {expr.Op.Lexeme}");
 
         }
+    }
+    public object? EvaluateLogical(Expr.Logical expr)
+    {
+        object? left = Evaluate(expr.Left);
+        if(expr.Op.Type == TokenType.Or)
+        {
+            if(isTruthy(left)) return left;
+        }else
+        {
+            if(!isTruthy(left)) return left;
+        }
+        return Evaluate(expr.Right);
     }
     public object? VariableAssignment(Expr.Assign expr)
     {
