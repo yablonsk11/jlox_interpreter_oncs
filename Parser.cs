@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO.Compression;
 using System.Linq.Expressions;
 using static CraftingInterpreters.Lox.TokenType;
 
@@ -127,6 +128,7 @@ public class Parser
         if(Match(If)) return IfStatement();
         if(Match(Print)) return PrintStatement();
         if(Match(While)) return WhileStatement();
+        if(Match(For)) return ForStatement();
         if(Match(LeftBrace)) return new Stmt.Block(Block());
         return ExpressionStatement();
     }
@@ -153,6 +155,26 @@ public class Parser
         Consume(RightParen, "Expect ) after condition.");
         Stmt body = Statement();
         return new Stmt.While(condition, body);
+    }
+    private Stmt ForStatement()
+    {
+        Consume(LeftParen, "Expect ( after for.)");
+        Stmt? initializer;
+        if(Match(Semicolon)) initializer = null;
+        else if (Match(Var)) initializer = VarDecloration();
+        else initializer = ExpressionStatement();
+        Expr? condition = null;
+        if (!Check(Semicolon)) condition = Expression();
+        Consume(Semicolon, "Expect ; after loop expr.");
+        Expr? increment = null;
+        if (!Check(RightParen)) increment = Expression();
+        Consume(RightParen, "Expect ) after for clauses.");
+        Stmt body = Statement();
+        if (increment != null) body = new Stmt.Block([body, new Stmt.Expression(increment)]);
+        condition ??= new Expr.Literal(True);
+        body = new Stmt.While(condition, body);
+        if (initializer != null) body = new Stmt.Block([initializer, body]);
+        return body;
     }
 
     private Stmt ExpressionStatement()
